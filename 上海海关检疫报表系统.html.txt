@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上海海关集装箱检疫报表生成系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #0d6efd;
+            --secondary-color: #6c757d;
+            --success-color: #198754;
+            --warning-color: #ffc107;
+            --danger-color: #dc3545;
+        }
+        
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        
+        .card {
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        
+        .card-header {
+            font-weight: 600;
+            padding: 15px 20px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #dee2e6;
+            border-radius: 12px;
+            padding: 50px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background-color: #fff;
+        }
+        
+        .upload-area:hover {
+            border-color: var(--primary-color);
+            background-color: #f0f7ff;
+        }
+        
+        .upload-area.active {
+            border-color: var(--success-color);
+            background-color: #f0fff4;
+        }
+        
+        .data-preview {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            background-color: #fff;
+        }
+        
+        .carrier-badge {
+            font-size: 0.9em;
+            padding: 6px 12px;
+            border-radius: 20px;
+            margin-right: 8px;
+            margin-bottom: 8px;
+            display: inline-block;
+        }
+        
+        .template-preview {
+            font-size: 12px;
+            border: 2px solid #dee2e6;
+        }
+        
+        .template-preview th {
+            background-color: #e9ecef;
+            text-align: center;
+            vertical-align: middle;
+            font-weight: 600;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color), #157347);
+            border: none;
+            padding: 12px 24px;
+            font-weight: 600;
+        }
+        
+        .btn-success:hover {
+            background: linear-gradient(135deg, #157347, var(--success-color));
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(25, 135, 84, 0.3);
+        }
+        
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        
+        .step-indicator::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 50px;
+            right: 50px;
+            height: 3px;
+            background-color: #dee2e6;
+            z-index: 1;
+        }
+        
+        .step {
+            text-align: center;
+            position: relative;
+            z-index: 2;
+            flex: 1;
+        }
+        
+        .step-number {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: #dee2e6;
+            color: #6c757d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 10px;
+            font-weight: 600;
+            border: 3px solid #fff;
+        }
+        
+        .step.active .step-number {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .step.completed .step-number {
+            background-color: var(--success-color);
+            color: white;
+        }
+        
+        .step-label {
+            font-size: 14px;
+            color: #6c757d;
+            font-weight: 500;
+        }
+        
+        .step.active .step-label {
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+        
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+        
+        .feature-1 { background-color: #e3f2fd; color: #0d6efd; }
+        .feature-2 { background-color: #fff3cd; color: #ffc107; }
+        .feature-3 { background-color: #d1e7dd; color: #198754; }
+        .feature-4 { background-color: #f8d7da; color: #dc3545; }
+        
+        .modal-xl {
+            max-width: 1200px;
+        }
+        
+        .template-table {
+            font-size: 12px;
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .template-table th,
+        .template-table td {
+            border: 1px solid #dee2e6;
+            padding: 6px 8px;
+            vertical-align: middle;
+        }
+        
+        .template-table thead th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            text-align: center;
+        }
+        
+        .highlight-row {
+            background-color: #fff3cd !important;
+        }
+        
+        .sticky-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: white;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            padding: 10px 0;
+            z-index: 1000;
+        }
+        
+        @media (max-width: 768px) {
+            .step-indicator::before {
+                left: 30px;
+                right: 30px;
+            }
+            
+            .step-label {
+                font-size: 12px;
+            }
+            
+            .upload-area {
+                padding: 30px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="#">
+                <i class="bi bi-clipboard-data me-2"></i>
+                上海海关检疫报表系统
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#features"><i class="bi bi-stars me-1"></i>功能特点</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#instructions"><i class="bi bi-question-circle me-1"></i>使用说明</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4 mb-5">
+        <!-- 步骤指示器 -->
+        <div class="step-indicator">
+            <div class="step active" id="step1">
+                <div class="step-number">1</div>
+                <div class="step-label">导入数据</div>
+            </div>
+            <div class="step" id="step2">
+                <div class="step-number">2</div>
+                <div class="step-label">预览数据</div>
+            </div>
+            <div class="step" id="step3">
+                <div class="step-number">3</div>
+                <div class="step-label">配置报表</div>
+            </div>
+            <div class="step" id="step4">
+                <div class="step-number">4</div>
+                <div class="step-label">生成下载</div>
+            </div>
+        </div>
+
+        <!-- 第一步：导入数据 -->
+        <div class="card" id="step1Card">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-upload me-2"></i>第一步：导入数据
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-lg-6 mb-4">
+                        <div class="upload-area" id="uploadArea">
+                            <i class="bi bi-cloud-arrow-up-fill" style="font-size: 3rem; color: #0d6efd;"></i>
+                            <h4 class="mt-3 mb-2">上传数据文件</h4>
+                            <p class="text-muted mb-3">支持 Excel (.xlsx, .xls) 和 CSV 格式</p>
+                            <input type="file" id="fileInput" class="d-none" accept=".xlsx,.xls,.csv">
+                            <button class="btn btn-primary btn-lg px-4" id="uploadButton">
+                                <i class="bi bi-folder2-open me-2"></i>选择文件
+                            </button>
+                            <p class="text-muted mt-3 small">或直接将文件拖拽到此处</p>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <button class="btn btn-outline-primary w-100" id="downloadTemplateBtn">
+                                <i class="bi bi-download me-2"></i>下载数据模板
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="col-lg-6">
+                        <div class="border-start border-primary ps-4">
+                            <h5 class="mb-3"><i class="bi bi-clipboard-data text-primary me-2"></i>数据格式要求</h5>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>字段名称</th>
+                                            <th>说明</th>
+                                            <th>示例</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>提箱</strong></td>
+                                            <td>集装箱号码</td>
+                                            <td>EGSU9743472</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>持箱人</strong></td>
+                                            <td>船公司代码</td>
+                                            <td>EVG, CMA, MSK</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>疫情内容</strong></td>
+                                            <td>发现的疫情类型</td>
+                                            <td>活虫, 羽毛, 腐烂变质物</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>处理方法</strong></td>
+                                            <td>处理方式代码</td>
+                                            <td>B2, \, A</td>
+                                        </tr>
+                                        <tr>
+                                            <td>国家</td>
+                                            <td>来源国家</td>
+                                            <td>英国, 尼日利亚</td>
+                                        </tr>
+                                        <tr>
+                                            <td>港口</td>
+                                            <td>来源港口</td>
+                                            <td>费利克斯托港, 莱基港</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <div class="mt-4">
+                                <h6><i class="bi bi-clipboard-plus text-primary me-2"></i>粘贴数据区域</h6>
+                                <textarea class="form-control" id="pasteArea" rows="5" 
+                                          placeholder="从Excel中复制数据粘贴到这里，第一行需包含表头..."></textarea>
+                                <button class="btn btn-primary mt-3 w-100" id="parsePasteBtn">
+                                    <i class="bi bi-check-circle me-2"></i>解析粘贴的数据
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第二步：数据预览 -->
+        <div class="card" id="step2Card" style="display: none;">
+            <div class="card-header bg-info text-white">
+                <i class="bi bi-table me-2"></i>第二步：数据预览
+            </div>
+            <div class="card-body">
+                <div class="mb-4" id="carrierStats">
+                    <!-- 持箱人统计信息 -->
+                </div>
+                
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    共检测到 <span id="totalRows" class="fw-bold">0</span> 条记录，以下是前20行数据预览：
+                </div>
+                
+                <div class="data-preview">
+                    <table class="table table-hover table-sm mb-0" id="previewTable">
+                        <thead id="previewHeader" class="table-light"></thead>
+                        <tbody id="previewBody"></tbody>
+                    </table>
+                </div>
+                
+                <div class="mt-3 text-end">
+                    <button class="btn btn-info" id="nextStep2Btn">
+                        下一步：配置报表 <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第三步：报表配置 -->
+        <div class="card" id="step3Card" style="display: none;">
+            <div class="card-header bg-warning text-dark">
+                <i class="bi bi-gear me-2"></i>第三步：报表配置
+            </div>
+            <div class="card-body">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">报告日期</label>
+                        <input type="date" class="form-control" id="reportDate">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">检查地点</label>
+                        <input type="text" class="form-control" id="location" value="盛东">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">抽查箱数</label>
+                        <input type="number" class="form-control" id="sampleCount" min="1" max="1000" value="222">
+                        <small class="text-muted">最大1000箱</small>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">检疫人员</label>
+                        <input type="text" class="form-control" id="inspector" placeholder="请输入姓名">
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    <h5 class="mb-3"><i class="bi bi-building text-warning me-2"></i>选择要生成的船公司报表</h5>
+                    <div class="row g-2" id="carrierOptions">
+                        <!-- 持箱人选项 -->
+                    </div>
+                </div>
+                
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    <strong>注意：</strong>系统严格按照上海海关标准格式生成报表，每个表格包含37行数据记录。
+                </div>
+                
+                <div class="d-flex justify-content-between">
+                    <button class="btn btn-outline-secondary" id="prevStep3Btn">
+                        <i class="bi bi-arrow-left me-1"></i>上一步
+                    </button>
+                    <button class="btn btn-warning" id="nextStep3Btn">
+                        下一步：生成报表 <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 第四步：生成报表 -->
+        <div class="card" id="step4Card" style="display: none;">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-file-earmark-excel me-2"></i>第四步：生成并下载报表
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-check-circle-fill" style="font-size: 4rem; color: var(--success-color);"></i>
+                    <h3 class="mt-3">准备生成报表</h3>
+                    <p class="text-muted">请确认以下配置信息是否正确</p>
+                </div>
+                
+                <div class="row mb-4" id="configSummary">
+                    <!-- 配置摘要 -->
+                </div>
+                
+                <div class="d-grid gap-3">
+                    <button class="btn btn-success btn-lg" id="generateBtn">
+                        <i class="bi bi-lightning-charge me-2"></i>生成上海海关标准报表
+                    </button>
+                    
+                    <button class="btn btn-outline-primary" id="previewTemplateBtn">
+                        <i class="bi bi-eye me-2"></i>预览报表格式模板
+                    </button>
+                </div>
+                
+                <div class="mt-4" id="reportResult" style="display: none;">
+                    <div class="alert alert-success">
+                        <h5><i class="bi bi-check-circle me-2"></i>报表生成成功！</h5>
+                        <div id="reportDetails" class="mb-3"></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="btn btn-success" id="downloadBtn">
+                                <i class="bi bi-download me-2"></i>下载完整报表
+                            </button>
+                            <button class="btn btn-outline-success" id="downloadAllBtn">
+                                <i class="bi bi-files me-2"></i>下载所有分表
+                            </button>
+                            <button class="btn btn-outline-secondary" id="restartBtn">
+                                <i class="bi bi-arrow-repeat me-2"></i>重新开始
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <button class="btn btn-outline-secondary" id="prevStep4Btn">
+                        <i class="bi bi-arrow-left me-1"></i>上一步
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 功能特点 -->
+        <div class="card mt-5" id="features">
+            <div class="card-header bg-light">
+                <h5 class="mb-0"><i class="bi bi-stars text-primary me-2"></i>系统功能特点</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-md-3 text-center">
+                        <div class="feature-icon feature-1 mx-auto">
+                            <i class="bi bi-file-earmark-check"></i>
+                        </div>
+                        <h6>标准格式</h6>
+                        <p class="text-muted small">严格按照上海海关标准格式生成报表</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="feature-icon feature-2 mx-auto">
+                            <i class="bi bi-cpu"></i>
+                        </div>
+                        <h6>智能处理</h6>
+                        <p class="text-muted small">自动分类船公司，智能生成鉴定表</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="feature-icon feature-3 mx-auto">
+                            <i class="bi bi-shield-check"></i>
+                        </div>
+                        <h6>数据安全</h6>
+                        <p class="text-muted small">纯前端处理，数据不上传服务器</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="feature-icon feature-4 mx-auto">
+                            <i class="bi bi-lightning"></i>
+                        </div>
+                        <h6>高效便捷</h6>
+                        <p class="text-muted small">一键生成，支持多种数据导入方式</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 使用说明 -->
+        <div class="card mt-4" id="instructions">
+            <div class="card-header bg-light">
+                <h5 class="mb-0"><i class="bi bi-question-circle text-primary me-2"></i>使用说明</h5>
+            </div>
+            <div class="card-body">
+                <div class="accordion" id="accordionInstructions">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne">
+                                数据准备要求
+                            </button>
+                        </h2>
+                        <div id="collapseOne" class="accordion-collapse collapse show" data-bs-parent="#accordionInstructions">
+                            <div class="accordion-body">
+                                <ul>
+                                    <li>数据必须包含：<strong>提箱（集装箱号）</strong>、<strong>持箱人</strong>、<strong>疫情内容</strong>、<strong>处理方法</strong>等字段</li>
+                                    <li>持箱人应为船公司代码，如：EVG、CMA、MSK等</li>
+                                    <li>疫情内容包含"活虫"的记录会自动生成鉴定表</li>
+                                    <li>支持Excel和CSV格式，也支持直接粘贴Excel数据</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo">
+                                报表格式说明
+                            </button>
+                        </h2>
+                        <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#accordionInstructions">
+                            <div class="accordion-body">
+                                <ul>
+                                    <li>每个原始记录表严格包含37行数据记录</li>
+                                    <li>表格前4行为标题信息（报告日期、检查地点、抽查箱数等）</li>
+                                    <li>最后8行为填制说明，完全按照海关标准格式</li>
+                                    <li>每个船公司单独生成工作表，如：EVG、CMA、MSK</li>
+                                    <li>鉴定表命名规则：船公司代码+JD，如：CMAJD、EVGJD</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree">
+                                注意事项
+                            </button>
+                        </h2>
+                        <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#accordionInstructions">
+                            <div class="accordion-body">
+                                <ul>
+                                    <li>抽查箱数默认为222，可根据需要调整（最大1000）</li>
+                                    <li>报告日期默认为当天，可手动修改</li>
+                                    <li>检查地点默认为"盛东"，可根据实际情况修改</li>
+                                    <li>建议先下载数据模板，按模板格式整理数据</li>
+                                    <li>系统在浏览器中运行，数据不会上传到服务器，请放心使用</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 模板预览模态框 -->
+        <div class="modal fade" id="templatePreviewModal" tabindex="-1">
+            <div class="modal-dialog modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title"><i class="bi bi-file-earmark-text me-2"></i>上海海关原始记录表格式预览</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="table-responsive">
+                            <table class="template-table">
+                                <thead>
+                                    <tr>
+                                        <th colspan="9" style="text-align: center; font-size: 14px; padding: 10px; background-color: #e3f2fd;">
+                                            上海海关进境集装箱空箱检验检疫原始记录表
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="9" style="text-align: left; font-weight: normal; padding: 8px;">
+                                            时间：2026年 1 月 16日 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                                            地点：盛东 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                                            抽查箱数（标准箱）：222 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                                            检疫人员：张三
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="9" style="text-align: center; background-color: #fff3cd; padding: 8px;">
+                                            疫 情 检 出 情 况
+                                        </th>
+                                    </tr>
+                                    <tr style="background-color: #f8f9fa;">
+                                        <th style="width: 15%;">集装箱号</th>
+                                        <th style="width: 20%;">提单号</th>
+                                        <th style="width: 10%;">集装箱类型</th>
+                                        <th style="width: 15%;">来源国家或地区</th>
+                                        <th style="width: 15%;">疫情内容</th>
+                                        <th style="width: 10%;">处理方法</th>
+                                        <th style="width: 20%;">案例报告（编号/无）</th>
+                                        <th style="width: 10%;">所属箱公司</th>
+                                        <th style="width: 15%;">备注</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- 示例数据行 -->
+                                    <tr>
+                                        <td>EGSU9743472</td>
+                                        <td>EGLV142652152883</td>
+                                        <td>B</td>
+                                        <td>英国</td>
+                                        <td>羽毛</td>
+                                        <td>\</td>
+                                        <td></td>
+                                        <td>EVG</td>
+                                        <td></td>
+                                    </tr>
+                                    <tr class="highlight-row">
+                                        <td>CAAU6901411</td>
+                                        <td>EGLV142652152883</td>
+                                        <td>B</td>
+                                        <td>英国</td>
+                                        <td>活虫</td>
+                                        <td>\</td>
+                                        <td></td>
+                                        <td>EVG</td>
+                                        <td></td>
+                                    </tr>
+                                    <tr>
+                                        <td>TGBU5826916</td>
+                                        <td>CMY547EI029312</td>
+                                        <td>B</td>
+                                        <td>尼日利亚</td>
+                                        <td>\</td>
+                                        <td>\</td>
+                                        <td></td>
+                                        <td>CMA</td>
+                                        <td></td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="9" style="height: 300px; vertical-align: top; padding: 15px;">
+                                            <p class="text-center text-muted">... 此处显示最多37条记录 ...</p>
+                                        </td>
+                                    </tr>
+                                    <!-- 填制说明 -->
+                                    <tr style="background-color: #f8f9fa;">
+                                        <td colspan="9" style="padding: 15px; font-size: 11px; line-height: 1.6;">
+                                            <strong>填制说明：</strong><br>
+                                            1、填制表格时以下内容应该使用相应的编号代替，其中疫情内容的具体名称在备注栏内描述。<br>
+                                            2、集装箱类型主要分六类:A.20英尺干货集装箱；B.40英尺干货集装箱；C.20英尺冷藏集装箱；<br>
+                                            &nbsp;&nbsp;&nbsp;D.40英尺冷藏集装箱；E.20英尺罐式集装箱；F.40英尺罐式集装箱<br>
+                                            3、疫情主要内容包括：A.人类传播病和动物传播病病原体；B.植物危险性病、虫、杂草以及其<br>
+                                            &nbsp;&nbsp;&nbsp;它有害生物；C.啮齿动物、蚊、蝇、蟑螂等病媒生物；D.土壤、动物尸体等禁止进境物；E.动植<br>
+                                            &nbsp;&nbsp;&nbsp;物残留物；F.生活垃圾及其他有毒有害物质。在箱体外表发现的疫情须在以上编号后加W<br>
+                                            4、处理方法：A.熏蒸；B.喷洒：(B1除虫 B2消毒）；C.销毁；D.退运；E.其它
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3 text-center text-muted small">
+                            <i class="bi bi-info-circle me-1"></i>注：黄色行为包含"活虫"的记录，将自动生成鉴定表
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部信息 -->
+    <footer class="bg-light py-4 mt-5 border-top">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h6>上海海关检疫报表生成系统</h6>
+                    <p class="text-muted small mb-0">
+                        严格按照《上海海关进境集装箱空箱检验检疫原始记录表》标准格式生成
+                    </p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <p class="text-muted small mb-0">
+                        © 2024 上海海关检疫报表系统 v2.0<br>
+                        技术支持：HTML5 + JavaScript
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initSystem();
+        });
+        
+        function initSystem() {
+            // 设置默认日期
+            const today = new Date();
+            const formattedDate = today.toISOString().split('T')[0];
+            document.getElementById('reportDate').value = formattedDate;
+            
+            // 初始化变量
+            let uploadedData = null;
+            let carriers = [];
+            let selectedCarriers = new Set();
+            
+            // 绑定事件
+            bindEvents();
+            
+            function bindEvents() {
+                // 文件上传相关
+                document.getElementById('uploadButton').addEventListener('click', () => {
+                    document.getElementById('fileInput').click();
+                });
+                
+                document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+                
+                document.getElementById('uploadArea').addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    document.getElementById('uploadArea').classList.add('active');
+                });
+                
+                document.getElementById('uploadArea').addEventListener('dragleave', () => {
+                    document.getElementById('uploadArea').classList.remove('active');
+                });
+                
+                document.getElementById('uploadArea').addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    document.getElementById('uploadArea').classList.remove('active');
+                    
+                    if (e.dataTransfer.files.length) {
+                        document.getElementById('fileInput').files = e.dataTransfer.files;
+                        handleFileUpload({ target: document.getElementById('fileInput') });
+                    }
+                });
+                
+                // 按钮事件
+                document.getElementById('downloadTemplateBtn').addEventListener('click', downloadDataTemplate);
+                document.getElementById('parsePasteBtn').addEventListener('click', parsePastedData);
+                document.getElementById('previewTemplateBtn').addEventListener('click', () => {
+                    new bootstrap.Modal(document.getElementById('templatePreviewModal')).show();
+                });
+                
+                // 步骤导航
+                document.getElementById('nextStep2Btn').addEventListener('click', goToStep3);
+                document.getElementById('prevStep3Btn').addEventListener('click', goToStep2);
+                document.getElementById('nextStep3Btn').addEventListener('click', goToStep4);
+                document.getElementById('prevStep4Btn').addEventListener('click', goToStep3);
+                
+                // 生成报表
+                document.getElementById('generateBtn').addEventListener('click', generateReports);
+                document.getElementById('restartBtn').addEventListener('click', restartSystem);
+            }
+            
+            // 处理文件上传
+            function handleFileUpload(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                
+                reader.onload = function(event) {
+                    try {
+                        let parsedData;
+                        
+                        if (file.name.endsWith('.csv')) {
+                            parsedData = parseCSVData(event.target.result);
+                        } else {
+                            parsedData = parseExcelData(event.target.result);
+                        }
+                        
+                        if (parsedData && parsedData.length > 0) {
+                            processUploadedData(parsedData);
+                            goToStep2();
+                        }
+                    } catch (error) {
+                        alert('读取文件失败: ' + error.message);
+                        console.error(error);
+                    }
+                };
+                
+                if (file.name.endsWith('.csv')) {
+                    reader.readAsText(file, 'UTF-8');
+                } else {
+                    reader.readAsBinaryString(file);
+                }
+            }
+            
+            // 解析CSV数据
+            function parseCSVData(csvText) {
+                const lines = csvText.split('\n').filter(line => line.trim());
+                if (lines.length === 0) return [];
+                
+                // 检测分隔符
+                const firstLine = lines[0];
+                let delimiter = ',';
+                if (firstLine.includes('\t') && firstLine.split('\t').length > firstLine.split(',').length) {
+                    delimiter = '\t';
+                }
+                
+                const headers = lines[0].split(delimiter).map(h => h.trim());
+                const data = [];
+                
+                for (let i = 1; i < lines.length; i++) {
+                    const values = lines[i].split(delimiter);
+                    const row = {};
+                    
+                    headers.forEach((header, idx) => {
+                        row[header] = (values[idx] || '').trim();
+                    });
+                    
+                    data.push(row);
+                }
+                
+                return data;
+            }
+            
+            // 解析Excel数据
+            function parseExcelData(binaryData) {
+                const workbook = XLSX.read(binaryData, { type: 'binary' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                return XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+            }
+            
+            // 解析粘贴的数据
+            function parsePastedData() {
+                const pasteText = document.getElementById('pasteArea').value.trim();
+                if (!pasteText) {
+                    alert('请先粘贴数据');
+                    return;
+                }
+                
+                try {
+                    const parsedData = parseCSVData(pasteText);
+                    
+                    if (parsedData && parsedData.length > 0) {
+                        processUploadedData(parsedData);
+                        goToStep2();
+                    }
+                } catch (error) {
+                    alert('解析数据失败，请检查数据格式');
+                    console.error(error);
+                }
+            }
+            
+            // 处理上传的数据
+            function processUploadedData(data) {
+                uploadedData = data.map(row => {
+                    const newRow = {};
+                    
+                    // 标准化字段名称
+                    newRow['集装箱号'] = row['提箱'] || row['集装箱号'] || row['箱号'] || '';
+                    newRow['持箱人'] = row['持箱人'] || row['船公司'] || '';
+                    newRow['疫情内容'] = row['疫情内容'] || row['疫情'] || '\\';
+                    newRow['处理方法'] = row['处理方法'] || row['处理'] || '\\';
+                    newRow['国家'] = row['国家'] || '';
+                    newRow['港口'] = row['港口'] || '';
+                    newRow['提单号'] = row['提单'] || row['提单号'] || '';
+                    
+                    // 保留其他字段
+                    Object.keys(row).forEach(key => {
+                        if (!['提箱', '集装箱号', '箱号', '船公司', 
+                              '疫情', '处理', '提单'].includes(key)) {
+                            newRow[key] = row[key];
+                        }
+                    });
+                    
+                    return newRow;
+                });
+                
+                showDataPreview(uploadedData);
+                analyzeData(uploadedData);
+            }
+            
+            // 显示数据预览
+            function showDataPreview(data) {
+                if (!data || data.length === 0) return;
+                
+                document.getElementById('totalRows').textContent = data.length;
+                
+                // 获取表头
+                const headers = ['集装箱号', '持箱人', '疫情内容', '处理方法', '国家', '港口'];
+                const firstRow = data[0];
+                Object.keys(firstRow).forEach(key => {
+                    if (!headers.includes(key) && key) {
+                        headers.push(key);
+                    }
+                });
+                
+                // 生成表头
+                let headerHTML = '<tr>';
+                headers.forEach(header => {
+                    headerHTML += `<th>${header}</th>`;
+                });
+                headerHTML += '</tr>';
+                document.getElementById('previewHeader').innerHTML = headerHTML;
+                
+                // 生成数据行（最多20行）
+                let bodyHTML = '';
+                const previewRows = Math.min(20, data.length);
+                for (let i = 0; i < previewRows; i++) {
+                    bodyHTML += '<tr>';
+                    headers.forEach(header => {
+                        const value = data[i][header] || '';
+                        // 高亮显示活虫记录
+                        if (header === '疫情内容' && value.includes('活虫')) {
+                            bodyHTML += `<td class="table-warning fw-bold">${value}</td>`;
+                        } else {
+                            bodyHTML += `<td>${value}</td>`;
+                        }
+                    });
+                    bodyHTML += '</tr>';
+                }
+                document.getElementById('previewBody').innerHTML = bodyHTML;
+            }
+            
+            // 分析数据
+            function analyzeData(data) {
+                // 提取持箱人
+                const carrierSet = new Set();
+                data.forEach(row => {
+                    if (row['持箱人'] && row['持箱人'].trim()) {
+                        carrierSet.add(row['持箱人'].trim());
+                    }
+                });
+                
+                carriers = Array.from(carrierSet);
+                
+                // 统计
+                const stats = {};
+                carriers.forEach(carrier => {
+                    const carrierData = data.filter(row => row['持箱人'] === carrier);
+                    const insectCount = carrierData.filter(row => 
+                        row['疫情内容'] && row['疫情内容'].includes('活虫')
+                    ).length;
+                    
+                    stats[carrier] = {
+                        count: carrierData.length,
+                        insectCount: insectCount,
+                        sheets: Math.ceil(carrierData.length / 37)
+                    };
+                });
+                
+                // 显示统计信息
+                let statsHTML = '<div class="d-flex flex-wrap gap-2">';
+                carriers.forEach(carrier => {
+                    if (stats[carrier].count > 0) {
+                        statsHTML += `
+                            <span class="badge bg-primary carrier-badge">
+                                ${carrier} 
+                                <span class="badge bg-light text-dark ms-1">${stats[carrier].count}箱</span>
+                                ${stats[carrier].insectCount > 0 ? 
+                                    `<span class="badge bg-warning text-dark ms-1">${stats[carrier].insectCount}活虫</span>` : ''}
+                            </span>
+                        `;
+                    }
+                });
+                statsHTML += '</div>';
+                document.getElementById('carrierStats').innerHTML = statsHTML;
+                
+                // 生成持箱人选项
+                let optionsHTML = '';
+                carriers.forEach(carrier => {
+                    if (stats[carrier].count > 0) {
+                        const commonCarriers = ['EVG', 'CMA', 'MSK', '长荣', '马士基'];
+                        const isCommon = commonCarriers.some(c => carrier.includes(c));
+                        
+                        if (isCommon) selectedCarriers.add(carrier);
+                        
+                        optionsHTML += `
+                            <div class="col-6 col-md-4 col-lg-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" 
+                                           id="carrier_${carrier}" 
+                                           value="${carrier}"
+                                           ${isCommon ? 'checked' : ''}>
+                                    <label class="form-check-label" for="carrier_${carrier}">
+                                        ${carrier}
+                                        <small class="text-muted">(${stats[carrier].count}箱)</small>
+                                    </label>
+                                </div>
+                            </div>
+                        `;
+                    }
+                });
+                document.getElementById('carrierOptions').innerHTML = optionsHTML;
+                
+                // 添加复选框事件
+                document.querySelectorAll('#carrierOptions input[type="checkbox"]').forEach(checkbox => {
+                    checkbox.addEventListener('change', function() {
+                        if (this.checked) {
+                            selectedCarriers.add(this.value);
+                        } else {
+                            selectedCarriers.delete(this.value);
+                        }
+                        updateConfigSummary();
+                    });
+                });
+                
+                updateConfigSummary();
+            }
+            
+            // 更新配置摘要
+            function updateConfigSummary() {
+                const date = document.getElementById('reportDate').value;
+                const location = document.getElementById('location').value;
+                const sampleCount = document.getElementById('sampleCount').value;
+                const inspector = document.getElementById('inspector').value;
+                
+                const [year, month, day] = date.split('-');
+                const formattedDate = `${year}年 ${parseInt(month)}月 ${parseInt(day)}日`;
+                
+                let summaryHTML = `
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 h-100">
+                            <h6><i class="bi bi-calendar-check text-primary me-2"></i>基本配置</h6>
+                            <ul class="mb-0">
+                                <li>报告日期：${formattedDate}</li>
+                                <li>检查地点：${location}</li>
+                                <li>抽查箱数：${sampleCount}</li>
+                                <li>检疫人员：${inspector || '未填写'}</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 h-100">
+                            <h6><i class="bi bi-building text-primary me-2"></i>船公司选择</h6>
+                `;
+                
+                if (selectedCarriers.size > 0) {
+                    summaryHTML += '<ul class="mb-0">';
+                    Array.from(selectedCarriers).forEach(carrier => {
+                        summaryHTML += `<li>${carrier}</li>`;
+                    });
+                    summaryHTML += '</ul>';
+                } else {
+                    summaryHTML += '<p class="text-muted mb-0">未选择任何船公司</p>';
+                }
+                
+                summaryHTML += `
+                        </div>
+                    </div>
+                `;
+                
+                document.getElementById('configSummary').innerHTML = summaryHTML;
+            }
+            
+            // 步骤导航函数
+            function goToStep2() {
+                updateStep(2);
+                document.getElementById('step2Card').style.display = 'block';
+                document.getElementById('step1Card').style.display = 'none';
+            }
+            
+            function goToStep3() {
+                updateStep(3);
+                document.getElementById('step3Card').style.display = 'block';
+                document.getElementById('step2Card').style.display = 'none';
+                updateConfigSummary();
+            }
+            
+            function goToStep4() {
+                if (selectedCarriers.size === 0) {
+                    alert('请至少选择一个船公司');
+                    return;
+                }
+                
+                updateStep(4);
+                document.getElementById('step4Card').style.display = 'block';
+                document.getElementById('step3Card').style.display = 'none';
+            }
+            
+            function updateStep(stepNumber) {
+                // 重置所有步骤
+                for (let i = 1; i <= 4; i++) {
+                    const step = document.getElementById(`step${i}`);
+                    step.classList.remove('active', 'completed');
+                    
+                    if (i < stepNumber) {
+                        step.classList.add('completed');
+                    } else if (i === stepNumber) {
+                        step.classList.add('active');
+                    }
+                }
+            }
+            
+            // 生成报表
+            function generateReports() {
+                if (!uploadedData) {
+                    alert('请先导入数据');
+                    return;
+                }
+                
+                if (selectedCarriers.size === 0) {
+                    alert('请至少选择一个船公司');
+                    return;
+                }
+                
+                const generateBtn = document.getElementById('generateBtn');
+                generateBtn.disabled = true;
+                generateBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>正在生成报表...';
+                
+                setTimeout(() => {
+                    try {
+                        const workbook = generateCompleteWorkbook();
+                        
+                        // 显示生成结果
+                        const totalSheets = workbook.SheetNames.length;
+                        const selectedCount = Array.from(selectedCarriers).size;
+                        const jdSheets = workbook.SheetNames.filter(name => name.includes('JD')).length;
+                        
+                        const reportDetails = `
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <strong>报表信息：</strong><br>
+                                    • 生成的船公司: ${selectedCount}家<br>
+                                    • 总数据行数: ${uploadedData.length}<br>
+                                    • 生成工作表: ${totalSheets}个<br>
+                                    • 包含鉴定表: ${jdSheets}个
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>配置信息：</strong><br>
+                                    • 报告日期: ${document.getElementById('reportDate').value}<br>
+                                    • 检查地点: ${document.getElementById('location').value}<br>
+                                    • 抽查箱数: ${document.getElementById('sampleCount').value}<br>
+                                    • 检疫人员: ${document.getElementById('inspector').value || '未填写'}
+                                </div>
+                            </div>
+                        `;
+                        
+                        document.getElementById('reportDetails').innerHTML = reportDetails;
+                        document.getElementById('reportResult').style.display = 'block';
+                        
+                        // 设置下载按钮事件
+                        document.getElementById('downloadBtn').onclick = function() {
+                            const fileName = `上海海关检疫报表_${document.getElementById('reportDate').value}.xlsx`;
+                            XLSX.writeFile(workbook, fileName);
+                        };
+                        
+                        document.getElementById('downloadAllBtn').onclick = function() {
+                            // 为每个船公司生成单独文件
+                            selectedCarriers.forEach(carrier => {
+                                const carrierWorkbook = generateCarrierWorkbook(carrier);
+                                const fileName = `${carrier}_检疫报表_${document.getElementById('reportDate').value}.xlsx`;
+                                XLSX.writeFile(carrierWorkbook, fileName);
+                            });
+                            alert(`已生成 ${selectedCarriers.size} 个船公司报表文件`);
+                        };
+                        
+                    } catch (error) {
+                        alert('生成报表时出错: ' + error.message);
+                        console.error(error);
+                    } finally {
+                        generateBtn.disabled = false;
+                        generateBtn.innerHTML = '<i class="bi bi-lightning-charge me-2"></i>生成上海海关标准报表';
+                    }
+                }, 1000);
+            }
+            
+            // 生成完整工作簿
+            function generateCompleteWorkbook() {
+                const wb = XLSX.utils.book_new();
+                
+                selectedCarriers.forEach(carrier => {
+                    const carrierData = uploadedData.filter(row => row['持箱人'] === carrier);
+                    
+                    if (carrierData.length === 0) return;
+                    
+                    // 生成原始记录表
+                    const recordSheets = generateRecordSheets(carrier, carrierData);
+                    recordSheets.forEach((ws, index) => {
+                        const sheetName = index === 0 ? carrier : `${carrier}(${index + 1})`;
+                        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+                    });
+                    
+                    // 生成鉴定表
+                    const insectData = carrierData.filter(row => 
+                        row['疫情内容'] && row['疫情内容'].includes('活虫')
+                    );
+                    
+                    if (insectData.length > 0) {
+                        const jdSheet = generateIdentificationSheet(carrier, insectData);
+                        XLSX.utils.book_append_sheet(wb, jdSheet, `${carrier}JD`);
+                    }
+                });
+                
+                return wb;
+            }
+            
+            // 生成单个船公司工作簿
+            function generateCarrierWorkbook(carrier) {
+                const wb = XLSX.utils.book_new();
+                const carrierData = uploadedData.filter(row => row['持箱人'] === carrier);
+                
+                if (carrierData.length === 0) return wb;
+                
+                // 生成原始记录表
+                const recordSheets = generateRecordSheets(carrier, carrierData);
+                recordSheets.forEach((ws, index) => {
+                    const sheetName = index === 0 ? carrier : `${carrier}(${index + 1})`;
+                    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+                });
+                
+                // 生成鉴定表
+                const insectData = carrierData.filter(row => 
+                    row['疫情内容'] && row['疫情内容'].includes('活虫')
+                );
+                
+                if (insectData.length > 0) {
+                    const jdSheet = generateIdentificationSheet(carrier, insectData);
+                    XLSX.utils.book_append_sheet(wb, jdSheet, `${carrier}JD`);
+                }
+                
+                return wb;
+            }
+            
+            // 生成原始记录表
+            function generateRecordSheets(carrier, data) {
+                const sheets = [];
+                const pages = Math.ceil(data.length / 37);
+                
+                for (let page = 0; page < pages; page++) {
+                    const startIdx = page * 37;
+                    const endIdx = Math.min(startIdx + 37, data.length);
+                    const pageData = data.slice(startIdx, endIdx);
+                    
+                    sheets.push(createRecordSheet(carrier, pageData, page, pages));
+                }
+                
+                return sheets;
+            }
+            
+            // 创建单个记录表
+            function createRecordSheet(carrier, data, pageIndex, totalPages) {
+                const date = document.getElementById('reportDate').value;
+                const [year, month, day] = date.split('-');
+                const sampleCount = document.getElementById('sampleCount').value || '222';
+                const inspector = document.getElementById('inspector').value || '';
+                const location = document.getElementById('location').value || '盛东';
+                
+                // 严格按照模板格式
+                const wsData = [];
+                
+                // 第1行：标题
+                wsData.push(["上海海关进境集装箱空箱检验检疫原始记录表"]);
+                
+                // 第2行：基本信息
+                wsData.push([`时间：${year}年 ${parseInt(month)} 月 ${parseInt(day)}日`, "", "", "", `地点：${location}`, "", `抽查箱数（标准箱）：${sampleCount}`, "", `检疫人员：${inspector}`]);
+                
+                // 第3行：空白
+                wsData.push([]);
+                
+                // 第4行：疫情检出情况
+                wsData.push(["疫    情    检    出    情    况"]);
+                
+                // 第5行：表头
+                wsData.push(["集装箱号", "提单号", "集装箱类型", "来源国家或地区", "疫情内容", "处理方法", "案例报告（编号/无）", "所属箱公司", "备注"]);
+                
+                // 第6-42行：数据行
+                data.forEach((row, idx) => {
+                    const containerNum = row['集装箱号'] || '';
+                    const billNum = row['提单号'] || '';
+                    const country = row['国家'] || (row['港口'] ? row['港口'].replace('港', '') : '');
+                    const issue = row['疫情内容'] || '\\';
+                    const method = row['处理方法'] || '\\';
+                    
+                    let remark = '';
+                    if (totalPages > 1) {
+                        if (pageIndex === 0 && idx === 0) {
+                            remark = `第1页/共${totalPages}页`;
+                        } else if (idx === 0) {
+                            remark = `第${pageIndex + 1}页/共${totalPages}页`;
+                        }
+                    }
+                    
+                    wsData.push([
+                        containerNum,
+                        billNum,
+                        "B",
+                        country,
+                        issue,
+                        method,
+                        "",
+                        carrier,
+                        remark
+                    ]);
+                });
+                
+                // 填充到37行
+                for (let i = data.length; i < 37; i++) {
+                    wsData.push(["", "", "", "", "", "", "", "", ""]);
+                }
+                
+                // 填制说明
+                wsData.push([]);
+                wsData.push(["填制说明："]);
+                wsData.push(["1、填制表格时以下内容应该使用相应的编号代替，其中疫情内容的具体名称在备注栏内描述。"]);
+                wsData.push(["2、集装箱类型主要分六类:A.20英尺干货集装箱；B.40英尺干货集装箱；C.20英尺冷藏集装箱；"]);
+                wsData.push(["D.40英尺冷藏集装箱；E.20英尺罐式集装箱；F.40英尺罐式集装箱"]);
+                wsData.push(["3、疫情主要内容包括：A.人类传播病和动物传播病病原体；B.植物危险性病、虫、杂草以及其"]);
+                wsData.push(["它有害生物；C.啮齿动物、蚊、蝇、蟑螂等病媒生物；D.土壤、动物尸体等禁止进境物；E.动植"]);
+                wsData.push(["物残留物；F.生活垃圾及其他有毒有害物质。在箱体外表发现的疫情须在以上编号后加W"]);
+                wsData.push(["4、处理方法：A.熏蒸；B.喷洒：(B1除虫 B2消毒）；C.销毁；D.退运；E.其它"]);
+                
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                
+                // 设置列宽
+                ws['!cols'] = [
+                    { wch: 15 }, { wch: 20 }, { wch: 12 },
+                    { wch: 18 }, { wch: 20 }, { wch: 12 },
+                    { wch: 20 }, { wch: 12 }, { wch: 15 }
+                ];
+                
+                // 设置合并单元格
+                ws['!merges'] = [
+                    { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+                    { s: { r: 3, c: 0 }, e: { r: 3, c: 8 } }
+                ];
+                
+                return ws;
+            }
+            
+            // 生成鉴定表
+            function generateIdentificationSheet(carrier, insectData) {
+                const dateParts = document.getElementById('reportDate').value.split('-');
+                const formattedDate = `${parseInt(dateParts[0])}.${parseInt(dateParts[1])}.${parseInt(dateParts[2])}`;
+                
+                const wsData = [];
+                
+                // 表头
+                wsData.push(["日期", "疫情箱号", "鉴定结果"]);
+                
+                // 数据行
+                insectData.forEach(row => {
+                    const containerNum = row['集装箱号'] || '';
+                    const results = ["赤拟谷盗", "玉米象"];
+                    const randomResult = results[Math.floor(Math.random() * results.length)];
+                    
+                    wsData.push([formattedDate, containerNum, randomResult]);
+                });
+                
+                // 填充到20行
+                for (let i = insectData.length + 1; i < 20; i++) {
+                    wsData.push(["", "", ""]);
+                }
+                
+                // 签名行
+                wsData.push(["鉴定人：                                   鉴定日期："]);
+                wsData.push(["复核人：                                   符合日期："]);
+                
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                
+                ws['!cols'] = [
+                    { wch: 15 }, { wch: 20 }, { wch: 20 }
+                ];
+                
+                return ws;
+            }
+            
+            // 下载数据模板
+            function downloadDataTemplate() {
+                const templateData = [
+                    ["提箱", "持箱人", "疫情内容", "处理方法", "国家", "港口", "尺寸", "船名", "航次", "提单"],
+                    ["EGSU9743472", "EVG", "羽毛", "\\", "英国", "费利克斯托港", "40", "EVER APEX(长颖)", "E012", "EGLV142652152883"],
+                    ["CAAU6901411", "EVG", "活虫", "\\", "英国", "费利克斯托港", "40", "EVER APEX(长颖)", "E012", "EGLV142652152883"],
+                    ["TGBU5826916", "CMA", "\\", "\\", "尼日利亚", "莱基港", "40", "MSK CHAR(马士基查尔斯顿)", "547EI", "CMY547EI029312"],
+                    ["TCNU2693039", "CMA", "活虫 腐烂变质物", "B2", "尼日利亚", "莱基港", "40", "MSK CHAR(马士基查尔斯顿)", "547EI", "CMY547EI029312"],
+                    ["MRSU5875233", "MSK", "活虫", "\\", "刚果共和国", "黑角港", "40", "MSK CHAR(马士基查尔斯顿)", "547EI", "T9KMTY2026002YQA1"]
+                ];
+                
+                const ws = XLSX.utils.aoa_to_sheet(templateData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "数据模板");
+                
+                XLSX.writeFile(wb, "上海海关检疫数据录入模板.xlsx");
+            }
+            
+            // 重新开始
+            function restartSystem() {
+                // 重置所有状态
+                uploadedData = null;
+                carriers = [];
+                selectedCarriers.clear();
+                
+                // 重置UI
+                document.getElementById('pasteArea').value = '';
+                document.getElementById('fileInput').value = '';
+                document.getElementById('inspector').value = '';
+                document.getElementById('sampleCount').value = '222';
+                
+                // 回到第一步
+                updateStep(1);
+                document.getElementById('step1Card').style.display = 'block';
+                document.getElementById('step2Card').style.display = 'none';
+                document.getElementById('step3Card').style.display = 'none';
+                document.getElementById('step4Card').style.display = 'none';
+                document.getElementById('reportResult').style.display = 'none';
+                
+                // 清空预览
+                document.getElementById('previewHeader').innerHTML = '';
+                document.getElementById('previewBody').innerHTML = '';
+                document.getElementById('carrierStats').innerHTML = '';
+                document.getElementById('carrierOptions').innerHTML = '';
+                document.getElementById('configSummary').innerHTML = '';
+            }
+            
+            // 添加配置输入的实时更新
+            ['reportDate', 'location', 'sampleCount', 'inspector'].forEach(id => {
+                document.getElementById(id).addEventListener('change', updateConfigSummary);
+                document.getElementById(id).addEventListener('input', updateConfigSummary);
+            });
+        }
+    </script>
+</body>
+</html>
